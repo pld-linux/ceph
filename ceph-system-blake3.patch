@@ -1,0 +1,36 @@
+# use system BLAKE3 instead of the bundled copy
+--- ceph-21.2.1.orig/src/CMakeLists.txt
++++ ceph-21.2.1/src/CMakeLists.txt
+@@ -220,8 +220,8 @@ if(HAS_GLIBCXX_ASSERTIONS AND CMAKE_BUILD_TYPE STREQUAL Debug)
+   add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-D_GLIBCXX_ASSERTIONS>)
+ endif()
+ 
+-# add BLAKE3 before we clobber CMAKE_ASM_COMPILER
+-add_subdirectory(BLAKE3/c EXCLUDE_FROM_ALL)
++# system BLAKE3 (provides BLAKE3::blake3)
++find_package(blake3 CONFIG REQUIRED)
+ 
+ include(SIMDExt)
+ if(HAVE_INTEL)
+--- ceph-21.2.1.orig/src/rgw/driver/rados/rgw_dedup_store.h
++++ ceph-21.2.1/src/rgw/driver/rados/rgw_dedup_store.h
+@@ -27,7 +27,7 @@
+ #include "include/rados/buffer.h"
+ #include "include/rados/librados.hpp"
+ #include "rgw_dedup_utils.h"
+-#include "BLAKE3/c/blake3.h"
++#include <blake3.h>
+ 
+ namespace rgw::dedup {
+   struct key_t;
+--- ceph-21.2.1.orig/src/rgw/rgw_blake3_digest.h
++++ ceph-21.2.1/src/rgw/rgw_blake3_digest.h
+@@ -17,7 +17,7 @@
+ 
+ #include <stdint.h>
+ #include <stdio.h>
+-#include "BLAKE3/c/blake3.h"
++#include <blake3.h>
+ 
+ namespace rgw { namespace digest {
+ 

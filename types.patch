@@ -1,6 +1,6 @@
---- ceph-16.2.7/src/SimpleRADOSStriper.cc~	2021-12-07 17:15:49.000000000 +0100
-+++ ceph-16.2.7/src/SimpleRADOSStriper.cc	2022-02-12 21:59:28.261721940 +0100
-@@ -140,7 +140,7 @@
+--- ceph-21.2.1.orig/src/SimpleRADOSStriper.cc
++++ ceph-21.2.1/src/SimpleRADOSStriper.cc
+@@ -141,7 +141,7 @@ int SimpleRADOSStriper::remove()
    return 0;
  }
  
@@ -9,9 +9,42 @@
  {
    d(5) << size << dendl;
  
---- ceph-17.2.7/src/os/bluestore/BlueFS.cc.orig	2024-02-24 21:45:42.755706899 +0100
-+++ ceph-17.2.7/src/os/bluestore/BlueFS.cc	2024-02-24 21:51:20.641018002 +0100
-@@ -4617,7 +4617,7 @@ size_t BlueFS::probe_alloc_avail(int dev
+--- ceph-21.2.1.orig/src/cls/rgw/cls_rgw_types.h
++++ ceph-21.2.1/src/cls/rgw/cls_rgw_types.h
+@@ -1346,7 +1346,7 @@ struct cls_rgw_lc_obj_head
+     uint64_t t = start_date;
+     encode(t, bl);
+     encode(marker, bl);
+-    encode(shard_rollover_date, bl);
++    encode(static_cast<uint64_t>(shard_rollover_date), bl);
+     ENCODE_FINISH(bl);
+   }
+ 
+--- ceph-21.2.1.orig/src/os/bluestore/AllocatorBase.h
++++ ceph-21.2.1/src/os/bluestore/AllocatorBase.h
+@@ -209,8 +209,8 @@ protected:
+         return false;
+       }
+       bool ret = false;
+-      ceph_assert(p2aligned(offset, myTraits.base));
+-      ceph_assert(p2aligned(len, myTraits.base));
++      ceph_assert(p2aligned(offset, (uint64_t)myTraits.base));
++      ceph_assert(p2aligned(len, (uint64_t)myTraits.base));
+       auto idx = myTraits._get_bucket(len);
+       if (idx < buckets.size())
+         ret = buckets[idx].try_put(offset);
+@@ -223,7 +223,7 @@ protected:
+       }
+       bool ret = false;
+       ceph_assert(offset);
+-      ceph_assert(p2aligned(len, myTraits.base));
++      ceph_assert(p2aligned(len, (uint64_t)myTraits.base));
+       size_t idx = len >> myTraits.base_bits;
+       if (idx < buckets.size()) {
+         ret = buckets[idx].try_get(*offset);
+--- ceph-21.2.1.orig/src/os/bluestore/BlueFS.cc
++++ ceph-21.2.1/src/os/bluestore/BlueFS.cc
+@@ -5490,7 +5490,7 @@ size_t BlueFS::probe_alloc_avail(int dev, uint64_t alloc_size)
      if (dist_to_alignment >= len)
        return;
      len -= dist_to_alignment;
@@ -20,71 +53,9 @@
    };
    if (alloc[dev]) {
      alloc[dev]->foreach(iterated_allocation);
---- ceph-16.2.7/src/tools/neorados.cc~	2021-12-07 17:15:49.000000000 +0100
-+++ ceph-16.2.7/src/tools/neorados.cc	2022-02-12 22:23:25.836643956 +0100
-@@ -205,7 +205,7 @@
- 
-   std::size_t off = 0;
-   ceph::buffer::list bl;
--  while (auto toread = std::min(len - off, io_size)) {
-+  while (auto toread = std::min(len - off, (uint64_t)io_size)) {
-     R::ReadOp op;
-     op.read(off, toread, &bl);
-     co_await r.execute(obj, pool, std::move(op), nullptr,
---- ceph-16.2.7/src/tools/cephfs_mirror/FSMirror.cc.orig	2021-12-07 17:15:49.000000000 +0100
-+++ ceph-16.2.7/src/tools/cephfs_mirror/FSMirror.cc	2022-02-12 22:30:46.487298972 +0100
-@@ -345,7 +345,7 @@
-     std::scoped_lock locker(m_lock);
-     m_directories.emplace(dir_path);
-     m_service_daemon->add_or_update_fs_attribute(m_filesystem.fscid, SERVICE_DAEMON_DIR_COUNT_KEY,
--                                                 m_directories.size());
-+                                                 (uint64_t)m_directories.size());
- 
-     for (auto &[peer, peer_replayer] : m_peer_replayers) {
-       dout(10) << ": peer=" << peer << dendl;
-@@ -363,7 +363,7 @@
-     if (it != m_directories.end()) {
-       m_directories.erase(it);
-       m_service_daemon->add_or_update_fs_attribute(m_filesystem.fscid, SERVICE_DAEMON_DIR_COUNT_KEY,
--                                                   m_directories.size());
-+                                                   (uint64_t)m_directories.size());
-       for (auto &[peer, peer_replayer] : m_peer_replayers) {
-         dout(10) << ": peer=" << peer << dendl;
-         peer_replayer->remove_directory(dir_path);
---- ceph-17.2.3/src/seastar/src/core/file.cc.orig	2021-12-19 23:02:10.000000000 +0100
-+++ ceph-17.2.3/src/seastar/src/core/file.cc	2022-08-28 09:19:17.258501014 +0200
-@@ -313,7 +313,7 @@ posix_file_impl::close() noexcept {
- 
- future<uint64_t>
- blockdev_file_impl::size() noexcept {
--    return engine()._thread_pool->submit<syscall_result_extra<size_t>>([this] {
-+    return engine()._thread_pool->submit<syscall_result_extra<uint64_t>>([this] {
-         uint64_t size;
-         int ret = ::ioctl(_fd, BLKGETSIZE64, &size);
-         return wrap_syscall(ret, size);
-@@ -908,7 +908,7 @@ append_challenged_posix_file_impl::trunc
- 
- future<uint64_t>
- append_challenged_posix_file_impl::size() noexcept {
--    return make_ready_future<size_t>(_logical_size);
-+    return make_ready_future<uint64_t>(_logical_size);
- }
- 
- future<>
---- ceph-17.2.3/src/seastar/src/core/fstream.cc.orig	2021-12-19 23:02:10.000000000 +0100
-+++ ceph-17.2.3/src/seastar/src/core/fstream.cc	2022-08-28 09:22:32.072057177 +0200
-@@ -419,7 +419,7 @@ private:
-         if ((buf.size() & (_file.disk_write_dma_alignment() - 1)) != 0) {
-             // If buf size isn't aligned, copy its content into a new aligned buf.
-             // This should only happen when the user calls output_stream::flush().
--            auto tmp = allocate_buffer(align_up(buf.size(), _file.disk_write_dma_alignment()));
-+            auto tmp = allocate_buffer(align_up<uint64_t>(buf.size(), _file.disk_write_dma_alignment()));
-             ::memcpy(tmp.get_write(), buf.get(), buf.size());
-             ::memset(tmp.get_write() + buf.size(), 0, tmp.size() - buf.size());
-             buf = std::move(tmp);
---- ceph-18.2.3/src/osd/OSDMap.cc.orig	2024-04-24 21:57:21.000000000 +0200
-+++ ceph-18.2.3/src/osd/OSDMap.cc	2024-06-01 18:51:51.915566430 +0200
-@@ -6170,14 +6170,14 @@ int OSDMap::calc_read_balance_score(Ceph
+--- ceph-21.2.1.orig/src/osd/OSDMap.cc
++++ ceph-21.2.1/src/osd/OSDMap.cc
+@@ -6791,14 +6791,14 @@ int OSDMap::calc_rbs_fair(CephContext *cct, OSDMap& tmp_osd_map, int64_t pool_id
      }
      if (prim_pgs_by_osd.count(osd)) {
        auto n_prims = prim_pgs_by_osd.at(osd).size();
@@ -101,36 +72,65 @@
        if (osd_pa != 0.) {
          max_osd_score = std::max(max_osd_score, float(n_aprims) / osd_pa);
        }
---- ceph-18.2.3/src/cls/rgw/cls_rgw_types.h.orig	2024-04-24 21:57:21.000000000 +0200
-+++ ceph-18.2.3/src/cls/rgw/cls_rgw_types.h	2024-06-01 20:43:58.381041708 +0200
-@@ -1226,7 +1226,7 @@ struct cls_rgw_lc_obj_head
-     uint64_t t = start_date;
-     encode(t, bl);
-     encode(marker, bl);
--    encode(shard_rollover_date, bl);
-+    encode(static_cast<uint64_t>(shard_rollover_date), bl);
-     ENCODE_FINISH(bl);
-   }
+--- ceph-21.2.1.orig/src/seastar/src/core/file.cc
++++ ceph-21.2.1/src/seastar/src/core/file.cc
+@@ -371,7 +371,7 @@ posix_file_impl::close() noexcept {
  
---- ceph-19.2.3/src/os/bluestore/Allocator.h~	2025-07-17 04:58:27.000000000 +0200
-+++ ceph-19.2.3/src/os/bluestore/Allocator.h	2025-10-16 10:47:22.416660749 +0200
-@@ -210,8 +210,8 @@
-         return false;
-       }
-       bool ret = false;
--      ceph_assert(p2aligned(offset, myTraits.base));
--      ceph_assert(p2aligned(len, myTraits.base));
-+      ceph_assert(p2aligned(offset, (uint64_t)myTraits.base));
-+      ceph_assert(p2aligned(len, (uint64_t)myTraits.base));
-       auto idx = myTraits._get_bucket(len);
-       if (idx < buckets.size())
-         ret = buckets[idx].try_put(offset);
-@@ -224,7 +224,7 @@
-       }
-       bool ret = false;
-       ceph_assert(offset);
--      ceph_assert(p2aligned(len, myTraits.base));
-+      ceph_assert(p2aligned(len, (uint64_t)myTraits.base));
-       size_t idx = len >> myTraits.base_bits;
-       if (idx < buckets.size()) {
-         ret = buckets[idx].try_get(*offset);
+ future<uint64_t>
+ blockdev_file_impl::size() noexcept {
+-    auto ret = co_await engine()._thread_pool->submit<syscall_result_extra<size_t>>(
++    auto ret = co_await engine()._thread_pool->submit<syscall_result_extra<uint64_t>>(
+             internal::thread_pool_submit_reason::file_operation, [this] {
+         uint64_t size;
+         int ret = ::ioctl(_fd, BLKGETSIZE64, &size);
+@@ -990,7 +990,7 @@ append_challenged_posix_file_impl::truncate(uint64_t length) noexcept {
+ 
+ future<uint64_t>
+ append_challenged_posix_file_impl::size() noexcept {
+-    return make_ready_future<size_t>(_logical_size);
++    return make_ready_future<uint64_t>(_logical_size);
+ }
+ 
+ std::unique_ptr<seastar::file_handle_impl>
+--- ceph-21.2.1.orig/src/seastar/src/core/fstream.cc
++++ ceph-21.2.1/src/seastar/src/core/fstream.cc
+@@ -439,7 +439,7 @@ class file_data_sink_impl : public data_sink_impl {
+         if ((buf.size() & (_file.disk_write_dma_alignment() - 1)) != 0) {
+             // If buf size isn't aligned, copy its content into a new aligned buf.
+             // This should only happen when the user calls output_stream::flush().
+-            auto tmp = allocate_buffer(align_up(buf.size(), _file.disk_write_dma_alignment()));
++            auto tmp = allocate_buffer(align_up<uint64_t>(buf.size(), _file.disk_write_dma_alignment()));
+             ::memcpy(tmp.get_write(), buf.get(), buf.size());
+             ::memset(tmp.get_write() + buf.size(), 0, tmp.size() - buf.size());
+             buf = std::move(tmp);
+--- ceph-21.2.1.orig/src/tools/cephfs_mirror/FSMirror.cc
++++ ceph-21.2.1/src/tools/cephfs_mirror/FSMirror.cc
+@@ -389,7 +389,7 @@ void FSMirror::handle_acquire_directory(string_view dir_path) {
+     std::scoped_lock locker(m_lock);
+     m_directories.emplace(dir_path);
+     m_service_daemon->add_or_update_fs_attribute(m_filesystem.fscid, SERVICE_DAEMON_DIR_COUNT_KEY,
+-                                                 m_directories.size());
++                                                 (uint64_t)m_directories.size());
+ 
+     for (auto &[peer, peer_replayer] : m_peer_replayers) {
+       dout(10) << ": peer=" << peer << dendl;
+@@ -410,7 +410,7 @@ void FSMirror::handle_release_directory(string_view dir_path, bool purging) {
+     if (it != m_directories.end()) {
+       m_directories.erase(it);
+       m_service_daemon->add_or_update_fs_attribute(m_filesystem.fscid, SERVICE_DAEMON_DIR_COUNT_KEY,
+-                                                   m_directories.size());
++                                                   (uint64_t)m_directories.size());
+       for (auto &[peer, peer_replayer] : m_peer_replayers) {
+         dout(10) << ": peer=" << peer << dendl;
+         peer_replayer->remove_directory(dir_path, purging);
+--- ceph-21.2.1.orig/src/tools/neorados.cc
++++ ceph-21.2.1/src/tools/neorados.cc
+@@ -211,7 +211,7 @@ ba::awaitable<void> read(R::RADOS& r, const std::vector<std::string>& p)
+ 
+   std::size_t off = 0;
+   ceph::buffer::list bl;
+-  while (auto toread = std::min(len - off, io_size)) {
++  while (auto toread = std::min(len - off, (uint64_t)io_size)) {
+     R::ReadOp op;
+     op.read(off, toread, &bl);
+     co_await r.execute(obj, pool, std::move(op), nullptr,

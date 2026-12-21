@@ -1,6 +1,6 @@
---- ceph-19.2.0/src/include/utime.h.orig	2024-09-18 18:27:51.000000000 +0200
-+++ ceph-19.2.0/src/include/utime.h	2024-12-22 12:49:17.783333334 +0100
-@@ -64,7 +64,11 @@
+--- ceph-21.2.1.orig/src/include/utime.h
++++ ceph-21.2.1/src/include/utime.h
+@@ -63,7 +63,11 @@ public:
    }
  
    static inline constexpr utime_t max() {

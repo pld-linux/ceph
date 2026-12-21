@@ -1,7 +1,7 @@
 # TODO:
 # - thrift 0.13+ for jaeger
 # - Could NOT find dml (missing: DML_LIBRARIES DML_INCLUDE_DIR DML_HL_LIBRARIES)
-# - system arrow, parquet (WITH_SYSTEM_ARROW=ON, arrow>=4, parquet>=4)?
+# - system arrow, parquet (WITH_SYSTEM_ARROW=ON, arrow>=9, parquet>=9)?
 # - brotli? (WITH_BROTLI=ON, uses internal brotli as downloaded subproject)
 # - proper init scripts if non-systemd boot is to be supported
 #   (upstream scripts seem overcomplicated and hardly useful)
@@ -9,8 +9,7 @@
 # - build selinux policy (-DWITH_SELINUX=ON)
 # - package sphinx docs (from doc/)
 #
-# Note on versioning: http://docs.ceph.com/docs/master/releases/
-# Reef (18.1.2) is in RC stage currently
+# Note on versioning: https://docs.ceph.com/en/latest/releases/
 #
 # Conditional build:
 %bcond_without	java		# Java binding
@@ -24,11 +23,10 @@
 %bcond_without	qat		# QAT driver
 %bcond_without	qatzip		# QATZIP
 %bcond_without	rdma		# RDMA transport support
-%bcond_with	seastar		# seastar components (64-bit pointers required)
+%bcond_with	seastar		# crimson/seastar components (64-bit pointers required)
 %bcond_with	spdk		# Ceph SPDK support (DPDK based)
 %bcond_without	system_rocksdb	# system RocksDB storage support
-# 15.2.x/16.2.x: "fallthrough" define from OpenZFS's spl breaks "[[fallthrough]]" in src/include/blobhash.h
-%bcond_with	zfs		# ZFS support [not ready for zfs 0.8.x]
+%bcond_without	nvmeof		# NVMe-oF gateway monitor client
 %bcond_without	lttng		# LTTng tracing
 %bcond_without	babeltrace	# Babeltrace traces support
 %bcond_without	tcmalloc	# tcmalloc allocator
@@ -53,18 +51,17 @@
 Summary:	User space components of the Ceph file system
 Summary(pl.UTF-8):	Działające w przestrzeni użytkownika elementy systemu plików Ceph
 Name:		ceph
-Version:	19.2.3
-Release:	4
+Version:	21.2.1
+Release:	1
 License:	LGPL v2.1 (libraries), GPL v2 (some programs)
 Group:		Base
-Source0:	http://download.ceph.com/tarballs/%{name}-%{version}.tar.gz
-# Source0-md5:	6e7082b1ad93745bb28094ae7d72c77f
+Source0:	https://download.ceph.com/tarballs/%{name}-%{version}.tar.gz
+# Source0-md5:	3b83c4e324a85fcb4d41155adbe2488b
 Source1:	%{name}.sysconfig
 Source3:	%{name}.tmpfiles
 Patch0:		%{name}-python.patch
 Patch1:		%{name}-fio.patch
 Patch2:		%{name}-cmake-static.patch
-Patch3:		%{name}-arrow-pld.patch
 Patch4:		no-virtualenvs.patch
 Patch5:		%{name}-libdir.patch
 Patch6:		types.patch
@@ -72,22 +69,21 @@ Patch7:		use-provided-cpu-flag-values.patch
 Patch8:		ix86-no-asm.patch
 Patch9:		long-int-time_t.patch
 Patch10:	%{name}-system-rocksdb.patch
-# https://src.fedoraproject.org/rpms/ceph/blob/rawhide/f/0020-src-arrow-cpp-cmake_modules-ThirdpartyToolchain.cmake.patch
-Patch11:	%{name}-system-xsimd.patch
 Patch12:	0041-src-mgr-PyModule.cc.patch
-Patch13:	boost-1.86.patch
-Patch14:	boost-1.87.patch
 Patch15:	x32.patch
 Patch16:	ix86.patch
 Patch17:	no-python-deps.patch
-Patch18:	install-cpp_redis.patch
-Patch19:	rgw.patch
 Patch20:	x32-no-ceph-dencoder.patch
+Patch21:	%{name}-breakpad.patch
+Patch22:	%{name}-cephfs-proxy-crypto.patch
+Patch23:	%{name}-java-tests.patch
+Patch24:	%{name}-system-blake3.patch
 URL:		https://ceph.io/
 %{?with_qatzip:BuildRequires:	QATzip-devel}
 %{?with_babeltrace:BuildRequires:	babeltrace-devel}
-BuildRequires:	boost-devel >= 1.82
-BuildRequires:	boost-python3-devel >= 1.82
+BuildRequires:	blake3-devel
+BuildRequires:	boost-devel >= 1.87
+BuildRequires:	boost-python3-devel >= 1.87
 %{?with_seastar:BuildRequires:	c-ares-devel >= 1.13.0}
 BuildRequires:	cmake >= 3.22.2
 %{?with_seastar:BuildRequires:	cryptopp-devel >= 5.6.5}
@@ -100,48 +96,42 @@ BuildRequires:	dpdk-devel
 BuildRequires:	doxygen
 BuildRequires:	expat-devel >= 1.95
 %{?with_fio:BuildRequires:	fio-devel >= 3.15}
-BuildRequires:	gdbm-devel
 %{?with_seastar:BuildRequires:	gnutls-devel >= 3.3.26}
 BuildRequires:	gperf
 %{?with_tcmalloc:BuildRequires:	gperftools-devel >= 2.6.2}
+%{?with_nvmeof:BuildRequires:	grpc-devel}
 %{?with_kerberos:BuildRequires:	heimdal-devel}
 %{?with_seastar:BuildRequires:	hwloc-devel >= 1.11.2}
 %if %{with java}
 %buildrequires_jdk
 %{?buildrequires_jre_x11}
+%{?with_tests:BuildRequires:	java-junit}
 %endif
 BuildRequires:	keyutils-devel
-BuildRequires:	leveldb-devel >= 1.23-2
 BuildRequires:	libaio-devel
-BuildRequires:	libatomic_ops
 BuildRequires:	libblkid-devel >= 2.17
+BuildRequires:	libcap-devel
 BuildRequires:	libcap-ng-devel
-BuildRequires:	libedit-devel >= 2.11
-BuildRequires:	libfmt-devel >= 6.0.0
 BuildRequires:	libfuse3-devel >= 3
 %{?with_rdma:BuildRequires:	libibverbs-devel}
 BuildRequires:	libicu-devel >= 52.0
-BuildRequires:	libltdl-devel
+BuildRequires:	libnbd-devel
 BuildRequires:	libnl-devel >= 3.2
-BuildRequires:	librdkafka-devel >= 0.9.2
+BuildRequires:	librdkafka-devel >= 1.1.0
 %{?with_rdma:BuildRequires:	librdmacm-devel}
 %{?with_seastar:BuildRequires:	libsctp-devel}
-BuildRequires:	libstdc++-devel >= 6:11
+BuildRequires:	libstdc++-devel >= 6:13
 %{?with_tcmalloc:BuildRequires:	libtcmalloc-devel >= 2.6.2}
 BuildRequires:	libtool >= 2:1.5
 BuildRequires:	liburing-devel
 BuildRequires:	libutf8proc-devel >= 2.2.0
 BuildRequires:	libuuid-devel
-BuildRequires:	libxml2-devel >= 2.0
 BuildRequires:	lmdb-devel
-BuildRequires:	libnbd-devel
 %{?with_lttng:BuildRequires:	lttng-ust-devel}
 BuildRequires:	lua-devel >= 5.3
 BuildRequires:	lz4-devel >= 1:1.7.3
 BuildRequires:	ncurses-devel
 %{?with_angular:BuildRequires:	npm}
-BuildRequires:	nspr-devel >= 4
-BuildRequires:	nss-devel >= 3
 %{?with_seastar:BuildRequires:	numactl-devel}
 BuildRequires:	oath-toolkit-devel
 BuildRequires:	openldap-devel
@@ -149,49 +139,59 @@ BuildRequires:	openssl-devel >= 1.1
 BuildRequires:	perl-base
 BuildRequires:	pkgconfig
 %{?with_pmem:BuildRequires:	pmdk-devel >= 1.10.0}
-BuildRequires:	python3 >= 1:3.6.0
+%ifarch %{x8664}
+BuildRequires:	nasm
+%endif
+%{?with_nvmeof:BuildRequires:	protobuf-devel}
+BuildRequires:	python3 >= 1:3.9
 BuildRequires:	python3-Cython
 BuildRequires:	python3-PyYAML
-BuildRequires:	python3-devel >= 1:3.6.0
+BuildRequires:	python3-devel >= 1:3.9
 BuildRequires:	python3-jinja2 >= 3.1.2
 BuildRequires:	python3-markupsafe >= 2.1.3
-BuildRequires:	python3-modules >= 1:3.6.0
+BuildRequires:	python3-modules >= 1:3.9
+BuildRequires:	python3-pip
+BuildRequires:	python3-setuptools
 %{?with_tests:BuildRequires:	python3-tox >= 2.9.1}
 %{?with_qat:BuildRequires:	qatlib-devel}
 BuildRequires:	rabbitmq-c-devel
 %{?with_seastar:BuildRequires:	ragel >= 6.10}
-BuildRequires:	re2-devel
 %{?with_system_rocksdb:BuildRequires:	rocksdb-devel >= 5.14}
 BuildRequires:	rpmbuild(macros) >= 2.062
 BuildRequires:	sed >= 4.0
 BuildRequires:	snappy-devel
 BuildRequires:	sphinx-pdg >= 4.4.0
 BuildRequires:	sqlite3-devel >= 3
-# >= 0.13.0 wanted, but seems to build with 0.11.0 when jaeger is disabled
-BuildRequires:	thrift-devel
+%{?with_jaeger:BuildRequires:	thrift-devel >= 0.13.0}
 BuildRequires:	udev-devel
 BuildRequires:	xfsprogs-devel
 %{?with_dpdk:BuildRequires:	xorg-lib-libpciaccess-devel}
-# for internal arrow - if enabled again, could require update for new xsimd:
-# https://github.com/apache/arrow/commit/4b770775c7781f4c2751176cc963034b888716c7.patch
-BuildRequires:	xsimd-devel
 %{?with_seastar:BuildRequires:	yaml-cpp-devel >= 0.5.1}
-%ifarch %{x8664}
-BuildRequires:	yasm
-%endif
-%{?with_zfs:BuildRequires:	zfs-devel >= 0.8.0}
 BuildRequires:	zlib-devel
 BuildRequires:	zstd-devel >= 1.4.4
 Requires(post,preun):	/sbin/chkconfig
+Requires(postun):	/usr/sbin/groupdel
+Requires(postun):	/usr/sbin/userdel
+Requires(pre):	/bin/id
+Requires(pre):	/usr/bin/getgid
+Requires(pre):	/usr/sbin/groupadd
+Requires(pre):	/usr/sbin/useradd
 Requires(preun):	rc-scripts
 Requires:	%{name}-libs = %{version}-%{release}
 Requires:	lz4 >= 1:1.7.3
 Requires:	python3-%{name} = %{version}-%{release}
+# ceph-mgr always-on modules (telemetry etc.), upstream ceph-mgr-modules-core
+Requires:	python3-dateutil
 Requires:	python3-jinja2 >= 3.1.2
 Requires:	python3-markupsafe >= 2.1.3
+Requires:	python3-requests
 %{?with_system_rocksdb:Requires:	rocksdb >= 5.14}
+# compressor/libceph_snappy.so needs snappy::Source typeinfo (snappy built with RTTI)
+Requires:	snappy >= 1.3.1-2
 Requires:	systemd-units >= 38
 Requires:	zstd >= 1.4.4
+Provides:	group(ceph)
+Provides:	user(ceph)
 Obsoletes:	gcephtool < 0.51
 Obsoletes:	hadoop-cephfs < 0.71
 BuildRoot:	%{tmpdir}/%{name}-%{version}-root-%(id -u -n)
@@ -210,8 +210,7 @@ dobrej wydajności, wiarygodności i skalowalności.
 Summary:	Ceph shared libraries
 Summary(pl.UTF-8):	Biblioteki współdzielone Cepha
 Group:		Libraries
-Requires:	libfmt >= 6.0.0
-Requires:	librdkafka >= 0.9.2
+Requires:	librdkafka >= 1.1.0
 Requires:	openssl >= 1.1
 
 %description libs
@@ -229,14 +228,13 @@ Requires:	%{name}-libs = %{version}-%{release}
 Requires:	boost-devel >= 1.79
 Requires:	curl-devel >= 7.32
 Requires:	expat-devel >= 1.95
-Requires:	leveldb-devel >= 1.23-2
-Requires:	libatomic_ops
 Requires:	libblkid-devel >= 2.17
 Requires:	libstdc++-devel >= 6:11
 Requires:	libuuid-devel
 %{?with_lttng:Requires: lttng-ust-devel}
-Requires:	nss-devel >= 3
 Requires:	openldap-devel
+# libcephsqlite.h includes sqlite3.h
+Requires:	sqlite3-devel
 Obsoletes:	ceph-static < 12
 
 %description devel
@@ -252,6 +250,8 @@ Summary:	Ceph Python 3 bindings
 Summary(pl.UTF-8):	Wiązania Pythona 3 do bibliotek Cepha
 Group:		Development/Languages/Python
 Requires:	%{name}-libs = %{version}-%{release}
+# ceph_daemon.py (ceph CLI) imports prettytable
+Requires:	python3-prettytable
 Obsoletes:	python-ceph < 15
 
 %description -n python3-ceph
@@ -288,6 +288,7 @@ Oparty na FUSE klient rozproszonego sieciowego systemu plików Ceph.
 Summary:	rados REST gateway
 Summary(pl.UTF-8):	Bramka REST-owa rados
 Group:		Applications/System
+Requires:	%{name} = %{version}-%{release}
 #Requires:	apache-mod_fcgid
 
 %description radosgw
@@ -345,31 +346,29 @@ uruchamiania demonów.
 
 %prep
 %setup -q
-%patch -P 0 -p1
-%patch -P 1 -p1
-%patch -P 2 -p1
-%patch -P 3 -p1
-%patch -P 4 -p1
-%patch -P 5 -p1
-%patch -P 6 -p1
-%patch -P 7 -p1
-%patch -P 8 -p1
+%patch -P0 -p1
+%patch -P1 -p1
+%patch -P2 -p1
+%patch -P4 -p1
+%patch -P5 -p1
+%patch -P6 -p1
+%patch -P7 -p1
+%patch -P8 -p1
 %ifarch %{ix86}
-%patch -P 9 -p1
+%patch -P9 -p1
 %endif
-%patch -P 10 -p1
-%patch -P 11 -p1
-%patch -P 12 -p1
-%patch -P 13 -p1
-%patch -P 14 -p1
-%patch -P 15 -p1
-%patch -P 16 -p1
-%patch -P 17 -p1
-%patch -P 18 -p1
-%patch -P 19 -p1
+%patch -P10 -p1
+%patch -P12 -p1
+%patch -P15 -p1
+%patch -P16 -p1
+%patch -P17 -p1
 %ifarch x32
 %patch -P20 -p1
 %endif
+%patch -P21 -p1
+%patch -P22 -p1
+%patch -P23 -p1
+%patch -P24 -p1
 
 %{__sed} -i -e '1s,/usr/bin/env bash,/bin/bash,' \
 	src/{ceph-post-file.in,rbd-replay-many,rbdmap} \
@@ -381,7 +380,7 @@ uruchamiania demonów.
 %if %{with angular}
 # stub virtualenv with npm for src/pybind/mgr/dashboard bootstrapping
 install -d build/src/pybind/mgr/dashboard/node-env/bin
-ln -sf /usr/bin/npm build/src/pybind/mgr/dashboard/node-env/bin/npm
+ln -sf %{_bindir}/npm build/src/pybind/mgr/dashboard/node-env/bin/npm
 cat >build/src/pybind/mgr/dashboard/node-env/bin/activate <<EOF
 deactivate() {
     unset -f deactivate
@@ -405,7 +404,7 @@ cd build
 	-DHAVE_INTEL_SSE4_2=1 \
 %endif
 	-DALLOCATOR="%{?with_tcmalloc:tcmalloc}%{!?with_tcmalloc:libc}" \
-	%{cmake_on_off java JAVA_HOME:PATH} \
+	%{?with_java:-DJAVA_HOME:PATH=%{java_home}} \
 	-DLUA_INCLUDE_DIR=%{_includedir}/lua \
 	-DSPHINX_BUILD=/usr/bin/sphinx-build \
 %if %{with pmem}
@@ -422,7 +421,7 @@ cd build
 	-DWITH_SYSTEM_LIBURING=ON \
 	-DWITH_SYSTEM_PMDK=ON \
 	-DWITH_SYSTEM_ROCKSDB=ON \
-	-DWITH_SYSTEM_QAT=ON \
+	-DWITH_SYSTEM_QATLIB=ON \
 	-DWITH_SYSTEM_QATZIP=ON \
 	-DWITH_SYSTEM_UTF8PROC=ON \
 	-DWITH_SYSTEM_ZSTD=ON \
@@ -435,16 +434,16 @@ cd build
 	%{cmake_on_off kerberos WITH_GSSAPI} \
 	%{cmake_on_off jaeger WITH_JAEGER} \
 	%{cmake_on_off lttng WITH_LTTNG} \
+	%{cmake_on_off nvmeof WITH_NVMEOF_GATEWAY_MONITOR_CLIENT} \
 	%{cmake_on_off angular WITH_MGR_DASHBOARD_FRONTEND} \
 	%{cmake_on_off rdma WITH_RDMA} \
 	%{cmake_on_off qat WITH_QATLIB} \
 	%{cmake_on_off qatzip WITH_QATZIP} \
-	%{cmake_on_off seastar WITH_SEASTAR} \
+	%{cmake_on_off seastar WITH_CRIMSON} \
 	%{cmake_on_off spdk WITH_SPDK} \
 	%{cmake_on_off angular WITH_SYSTEM_NPM} \
 	%{cmake_on_off system_rocksdb WITH_SYSTEM_ROCKSDB} \
-	%{cmake_on_off tests WITH_TESTS} \
-	%{cmake_on_off zfs WITH_ZFS}
+	%{cmake_on_off tests WITH_TESTS}
 
 # some object files have missing dependencies on these, pregenerate to avoid global -j1
 %{__make} legacy-option-headers
@@ -455,7 +454,7 @@ cd build
 rm -rf $RPM_BUILD_ROOT
 install -d $RPM_BUILD_ROOT%{_localstatedir}/{lib/ceph/{tmp,mon,osd,mds,mgr,radosgw,bootstrap-{osd,mds,rgw,mgr,rbd}},log/ceph/stat,run/ceph} \
 	$RPM_BUILD_ROOT%{_sysconfdir}/{ceph,bash_completion.d,logrotate.d,rc.d,sysconfig} \
-	$RPM_BUILD_ROOT{%{systemdunitdir},%{systemdtmpfilesdir},/etc/systemd/system/ceph.target.wants,/sbin}
+	$RPM_BUILD_ROOT{%{systemdunitdir},%{systemdtmpfilesdir},%{_sysconfdir}/systemd/system/ceph.target.wants,/sbin}
 
 %{__make} -C build install \
 	DESTDIR=$RPM_BUILD_ROOT
@@ -488,6 +487,10 @@ cp -p %{SOURCE3} $RPM_BUILD_ROOT%{systemdtmpfilesdir}/ceph.conf
 %clean
 rm -rf $RPM_BUILD_ROOT
 
+%pre
+%groupadd -g 369 ceph
+%useradd -u 369 -d /var/lib/ceph -s /bin/false -c "Ceph daemons" -g ceph ceph
+
 %post
 /sbin/chkconfig --add ceph
 %service ceph restart
@@ -504,6 +507,10 @@ fi
 
 %postun
 %systemd_reload
+if [ "$1" = "0" ]; then
+	%userremove ceph
+	%groupremove ceph
+fi
 
 %post	libs -p /sbin/ldconfig
 %postun	libs -p /sbin/ldconfig
@@ -516,11 +523,12 @@ fi
 # COPYING specifies licenses of individual parts
 %doc AUTHORS COPYING PendingReleaseNotes README.md src/sample.ceph.conf doc/releases
 %attr(754,root,root) /etc/rc.d/init.d/ceph
-%config(noreplace) /etc/sysconfig/ceph
-%dir /etc/systemd/system/ceph.target.wants
+%config(noreplace) %verify(not md5 mtime size) /etc/sysconfig/ceph
+%dir %{_sysconfdir}/systemd/system/ceph.target.wants
 %{systemdunitdir}/ceph.service
 %{systemdunitdir}/ceph.target
 %{systemdunitdir}/ceph-crash.service
+%{systemdunitdir}/ceph-exporter@.service
 %{systemdunitdir}/ceph-fuse.target
 %{systemdunitdir}/ceph-fuse@.service
 %{systemdunitdir}/ceph-immutable-object-cache.target
@@ -551,6 +559,7 @@ fi
 %attr(755,root,root) %{_bindir}/ceph-dencoder
 %endif
 %attr(755,root,root) %{_bindir}/ceph-diff-sorted
+%attr(755,root,root) %{_bindir}/ceph_ec_consistency_checker
 %attr(755,root,root) %{_bindir}/ceph-erasure-code-tool
 %attr(755,root,root) %{_bindir}/ceph-exporter
 %attr(755,root,root) %{_bindir}/ceph-immutable-object-cache
@@ -561,7 +570,6 @@ fi
 %attr(755,root,root) %{_bindir}/ceph-monstore-tool
 %attr(755,root,root) %{_bindir}/ceph-objectstore-tool
 %attr(755,root,root) %{_bindir}/ceph-osd
-%attr(755,root,root) %{_bindir}/ceph-osdomap-tool
 %attr(755,root,root) %{_bindir}/ceph-post-file
 %attr(755,root,root) %{_bindir}/ceph-rbdnamer
 %attr(755,root,root) %{_bindir}/ceph-run
@@ -570,8 +578,9 @@ fi
 %attr(755,root,root) %{_bindir}/cephfs-journal-tool
 %attr(755,root,root) %{_bindir}/cephfs-mirror
 %attr(755,root,root) %{_bindir}/cephfs-table-tool
+%attr(755,root,root) %{_bindir}/cephfs-tool
 %attr(755,root,root) %{_bindir}/cephfs-top
-%if %{with seastore}
+%if %{with seastar}
 %attr(755,root,root) %{_bindir}/crimson-osd
 %attr(755,root,root) %{_bindir}/crimson-store-nbd
 %endif
@@ -579,6 +588,9 @@ fi
 %attr(755,root,root) %{_bindir}/crushtool
 %attr(755,root,root) %{_bindir}/librados-config
 %attr(755,root,root) %{_bindir}/monmaptool
+%if %{with nvmeof}
+%attr(755,root,root) %{_bindir}/ceph-nvmeof-monitor-client
+%endif
 %attr(755,root,root) %{_bindir}/osdmaptool
 %attr(755,root,root) %{_bindir}/rados
 %attr(755,root,root) %{_bindir}/rbd
@@ -598,6 +610,7 @@ fi
 %attr(755,root,root) %{_sbindir}/ceph-node-proxy
 %attr(755,root,root) %{_sbindir}/ceph-volume
 %attr(755,root,root) %{_sbindir}/ceph-volume-systemd
+%attr(755,root,root) %{_sbindir}/libcephfsd
 %attr(755,root,root) /sbin/mount.ceph
 %attr(755,root,root) /sbin/mount.fuse.ceph
 %if "%{_libexecdir}" != "%{_libdir}"
@@ -622,6 +635,9 @@ fi
 %dir %{_libdir}/ceph/denc
 %attr(755,root,root) %{_libdir}/ceph/denc/denc-mod-cephfs.so
 %attr(755,root,root) %{_libdir}/ceph/denc/denc-mod-common.so
+%if %{with nvmeof}
+%{_libdir}/ceph/denc/denc-mod-nvmeof.so
+%endif
 %attr(755,root,root) %{_libdir}/ceph/denc/denc-mod-osd.so
 %attr(755,root,root) %{_libdir}/ceph/denc/denc-mod-rbd.so
 %attr(755,root,root) %{_libdir}/ceph/denc/denc-mod-rgw.so
@@ -646,6 +662,7 @@ fi
 %attr(755,root,root) %{_libdir}/ceph/erasure-code/libec_shec.so*
 %attr(755,root,root) %{_libdir}/ceph/erasure-code/libec_shec_generic.so*
 %dir %{_libdir}/ceph/extblkdev
+%{_libdir}/ceph/extblkdev/libceph_ebd_fcm.so*
 %attr(755,root,root) %{_libdir}/ceph/extblkdev/libceph_ebd_vdo.so*
 %dir %{_libdir}/ceph/librbd
 %attr(755,root,root) %{_libdir}/ceph/librbd/libceph_librbd_parent_cache.so*
@@ -668,6 +685,7 @@ fi
 %attr(755,root,root) %{_libdir}/rados-classes/libcls_rgw.so*
 %attr(755,root,root) %{_libdir}/rados-classes/libcls_rgw_gc.so*
 %attr(755,root,root) %{_libdir}/rados-classes/libcls_sdk.so*
+%{_libdir}/rados-classes/libcls_sem_set.so*
 %attr(755,root,root) %{_libdir}/rados-classes/libcls_timeindex.so*
 %attr(755,root,root) %{_libdir}/rados-classes/libcls_user.so*
 %attr(755,root,root) %{_libdir}/rados-classes/libcls_version.so*
@@ -714,22 +732,23 @@ fi
 %{_mandir}/man8/rbd-replay-many.8*
 %{_mandir}/man8/rbd-replay-prep.8*
 %{_mandir}/man8/rbdmap.8*
+%{_mandir}/man8/rgw-gap-list.8*
 %{_mandir}/man8/rgw-orphan-list.8*
 %{_mandir}/man8/rgw-restore-bucket-index.8*
 
-%dir %{_localstatedir}/lib/ceph
-%dir %{_localstatedir}/lib/ceph/bootstrap-mds
-%dir %{_localstatedir}/lib/ceph/bootstrap-mgr
-%dir %{_localstatedir}/lib/ceph/bootstrap-osd
-%dir %{_localstatedir}/lib/ceph/bootstrap-rbd
-%dir %{_localstatedir}/lib/ceph/bootstrap-rgw
-%dir %{_localstatedir}/lib/ceph/mds
-%dir %{_localstatedir}/lib/ceph/mgr
-%dir %{_localstatedir}/lib/ceph/mon
-%dir %{_localstatedir}/lib/ceph/osd
-%dir %{_localstatedir}/lib/ceph/tmp
-%dir %{_localstatedir}/log/ceph
-%dir %{_localstatedir}/run/ceph
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/bootstrap-mds
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/bootstrap-mgr
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/bootstrap-osd
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/bootstrap-rbd
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/bootstrap-rgw
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/mds
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/mgr
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/mon
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/osd
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/tmp
+%attr(770,ceph,ceph) %dir %{_localstatedir}/log/ceph
+%attr(770,ceph,ceph) %dir %{_localstatedir}/run/ceph
 
 %files libs
 %defattr(644,root,root,755)
@@ -738,6 +757,8 @@ fi
 %endif
 %attr(755,root,root) %{_libdir}/libcephfs.so.*.*.*
 %attr(755,root,root) %ghost %{_libdir}/libcephfs.so.2
+%{_libdir}/libcephfs_proxy.so.*.*.*
+%ghost %{_libdir}/libcephfs_proxy.so.2
 %attr(755,root,root) %{_libdir}/libmgr_op_tp.so.*.*.*
 %attr(755,root,root) %ghost %{_libdir}/libmgr_op_tp.so.1
 %attr(755,root,root) %{_libdir}/libos_tp.so.*.*.*
@@ -762,14 +783,12 @@ fi
 %attr(755,root,root) %ghost %{_libdir}/librgw_rados_tp.so.2
 %attr(755,root,root) %{_libdir}/libcephsqlite.so
 %dir %{_libdir}/ceph
-%attr(755,root,root) %{_libdir}/ceph/libtacopie.so
-# needed by librgw.so.*
-%attr(755,root,root) %{_libdir}/ceph/libcpp_redis.so
 %attr(755,root,root) %{_libdir}/ceph/libceph-common.so.2
 
 %files devel
 %defattr(644,root,root,755)
 %attr(755,root,root) %{_libdir}/libcephfs.so
+%{_libdir}/libcephfs_proxy.so
 %attr(755,root,root) %{_libdir}/libmgr_op_tp.so
 %attr(755,root,root) %{_libdir}/libos_tp.so
 %attr(755,root,root) %{_libdir}/libosd_tp.so
@@ -786,6 +805,7 @@ fi
 %{_includedir}/radosstriper
 %{_includedir}/rbd
 %{_includedir}/libcephsqlite.h
+%{_pkgconfigdir}/cephfs.pc
 
 %files -n python3-ceph
 %defattr(644,root,root,755)
@@ -793,10 +813,10 @@ fi
 %attr(755,root,root) %{py3_sitedir}/rados.cpython-*.so
 %attr(755,root,root) %{py3_sitedir}/rbd.cpython-*.so
 %attr(755,root,root) %{py3_sitedir}/rgw.cpython-*.so
-%{py3_sitedir}/cephfs-2.0.0-py*.egg-info
-%{py3_sitedir}/rados-2.0.0-py*.egg-info
-%{py3_sitedir}/rbd-2.0.0-py*.egg-info
-%{py3_sitedir}/rgw-2.0.0-py*.egg-info
+%{py3_sitedir}/cephfs-2.0.0.dist-info
+%{py3_sitedir}/rados-2.0.0.dist-info
+%{py3_sitedir}/rbd-2.0.0.dist-info
+%{py3_sitedir}/rgw-2.0.0.dist-info
 %{py3_sitescriptdir}/ceph_*.py
 %{py3_sitescriptdir}/__pycache__/ceph_*.py*
 %{py3_sitescriptdir}/ceph
@@ -829,13 +849,15 @@ fi
 %attr(755,root,root) %{_bindir}/radosgw-object-expirer
 %attr(755,root,root) %{_bindir}/radosgw-token
 %attr(755,root,root) %{_bindir}/rgw-policy-check
+%attr(755,root,root) %{_bindir}/rgw-policy-test
 %{systemdunitdir}/ceph-radosgw.target
 %{systemdunitdir}/ceph-radosgw@.service
 %{_sysconfdir}/bash_completion.d/radosgw-admin
-%dir %{_localstatedir}/lib/ceph/radosgw
+%attr(750,ceph,ceph) %dir %{_localstatedir}/lib/ceph/radosgw
 %{_mandir}/man8/radosgw.8*
 %{_mandir}/man8/radosgw-admin.8*
 %{_mandir}/man8/rgw-policy-check.8*
+%{_mandir}/man8/rgw-policy-test.8*
 
 %files resource-agents
 %defattr(644,root,root,755)
@@ -850,7 +872,6 @@ fi
 %attr(755,root,root) %{_bindir}/ceph-debugpack
 %attr(755,root,root) %{_bindir}/ceph-kvstore-tool
 %attr(755,root,root) %{_bindir}/ceph-monstore-tool
-%attr(755,root,root) %{_bindir}/ceph-osdomap-tool
 %attr(755,root,root) %{_bindir}/ceph_bench_log
 %attr(755,root,root) %{_bindir}/ceph_erasure_code
 %attr(755,root,root) %{_bindir}/ceph_erasure_code_benchmark

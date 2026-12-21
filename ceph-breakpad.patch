@@ -1,0 +1,11 @@
+# ExternalProject is otherwise only included by Build*.cmake modules unused with system boost and without jaeger
+--- ceph-21.2.1.orig/src/CMakeLists.txt
++++ ceph-21.2.1/src/CMakeLists.txt
+@@ -334,6 +334,7 @@ endif(WITH_BLKIN)
+ 
+ ## breakpad
+ if(WITH_BREAKPAD)
++  include(ExternalProject)
+   include(FindMake)
+   find_make("MAKE_EXECUTABLE" "make_cmd")
+ 

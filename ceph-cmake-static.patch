@@ -1,16 +1,40 @@
+# BUILD_SHARED_LIBS=ON from %cmake turns these untyped internal libs shared (memstore <-> os cycle)
 https://src.fedoraproject.org/rpms/ceph/raw/rawhide/f/0018-src-rgw-store-dbstore-CMakeLists.txt.patch
---- ceph-18.2.3/src/rgw/driver/dbstore/CMakeLists.txt.orig	2024-04-24 21:57:21.000000000 +0200
-+++ ceph-18.2.3/src/rgw/driver/dbstore/CMakeLists.txt	2024-05-28 22:10:21.740885120 +0200
+https://src.fedoraproject.org/rpms/ceph/raw/rawhide/f/0065-src-os-memstore-CMakelists.txt.patch
+https://src.fedoraproject.org/rpms/ceph/raw/rawhide/f/0067-src-os-CMakeLists.txt.patch
+--- ceph-21.2.1.orig/src/os/CMakeLists.txt
++++ ceph-21.2.1/src/os/CMakeLists.txt
+@@ -18,7 +18,7 @@ if(WITH_BLUESTORE)
+ endif()
+ 
+ if(WITH_FUSE)
+-  add_library(fusestore
++  add_library(fusestore STATIC
+     FuseStore.cc)
+   target_link_libraries(fusestore
+     PRIVATE FUSE::FUSE)
+--- ceph-21.2.1.orig/src/os/memstore/CMakeLists.txt
++++ ceph-21.2.1/src/os/memstore/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ include(CheckCXXCompilerFlag)
+ 
+-add_library(memstore
++add_library(memstore STATIC
+   MemStore.cc)
+ target_link_libraries(memstore PRIVATE os)
+ check_cxx_compiler_flag("-Wno-maybe-uninitialized"
+--- ceph-21.2.1.orig/src/rgw/driver/dbstore/CMakeLists.txt
++++ ceph-21.2.1/src/rgw/driver/dbstore/CMakeLists.txt
 @@ -24,7 +24,7 @@ set(dbstore_mgr_srcs
      dbstore_mgr.cc
      )
  
 -add_library(dbstore_lib ${dbstore_srcs})
 +add_library(dbstore_lib STATIC ${dbstore_srcs})
- target_include_directories(dbstore_lib
-     PUBLIC "${CMAKE_SOURCE_DIR}/src/rgw"
-     PUBLIC "${CMAKE_SOURCE_DIR}/src/rgw/store/rados"
-@@ -48,7 +48,7 @@ IF(USE_SQLITE)
+ if(COMPILER_SUPPORTS_VLA_ERROR)
+   target_compile_options(dbstore_lib PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Werror=vla>)
+ endif()
+@@ -51,7 +51,7 @@ IF(USE_SQLITE)
  ENDIF()
  
  # add pthread library

@@ -1,9 +1,10 @@
---- a/cmake/modules/AddCephTest.cmake
-+++ b/cmake/modules/AddCephTest.cmake
-@@ -70,17 +70,6 @@ function(add_tox_test name)
+--- ceph-21.2.1.orig/cmake/modules/AddCephTest.cmake
++++ ceph-21.2.1/cmake/modules/AddCephTest.cmake
+@@ -104,17 +104,6 @@ function(add_tox_test name)
+     list(APPEND tox_envs py3)
    endif()
    string(REPLACE ";" "," tox_envs "${tox_envs}")
-   add_test(
+-  add_test(
 -    NAME setup-venv-for-${name}
 -    COMMAND ${CMAKE_SOURCE_DIR}/src/tools/setup-virtualenv.sh --python=${Python3_EXECUTABLE} ${venv_path}
 -    WORKING_DIRECTORY ${tox_path})
@@ -14,24 +15,21 @@
 -    COMMAND ${CMAKE_COMMAND} -E remove_directory ${venv_path})
 -  set_tests_properties(teardown-venv-for-${name} PROPERTIES
 -    FIXTURES_CLEANUP venv-for-${name})
--  add_test(
+   add_test(
      NAME ${test_name}
      COMMAND ${CMAKE_SOURCE_DIR}/src/script/run_tox.sh
-               --source-dir ${CMAKE_SOURCE_DIR}
-@@ -88,8 +77,7 @@ function(add_tox_test name)
+@@ -123,8 +112,7 @@ function(add_tox_test name)
                --tox-path ${tox_path}
                --tox-envs ${tox_envs}
                --venv-path ${venv_path})
 -  set_tests_properties(${test_name} PROPERTIES
 -    FIXTURES_REQUIRED venv-for-${name})
 +  set_tests_properties(${test_name} PROPERTIES)
-   set_property(
-     TEST ${test_name}
-     PROPERTY ENVIRONMENT
-diff --git a/src/ceph-volume/CMakeLists.txt b/src/ceph-volume/CMakeLists.txt
-index 9166553dc73..9a6c87595b9 100644
---- a/src/ceph-volume/CMakeLists.txt
-+++ b/src/ceph-volume/CMakeLists.txt
+   set(toxtest_default_labels "PurePython;PythonTox")
+   if(DEFINED TOXTEST_LABELS)
+     set_tests_properties(
+--- ceph-21.2.1.orig/src/ceph-volume/CMakeLists.txt
++++ ceph-21.2.1/src/ceph-volume/CMakeLists.txt
 @@ -8,22 +8,6 @@ if(FREEBSD)
    add_subdirectory(plugin/zfs)
  endif()
@@ -55,8 +53,8 @@ index 9166553dc73..9a6c87595b9 100644
  add_custom_target(ceph-volume-venv-setup
    DEPENDS ${CEPH_VOLUME_VIRTUALENV}/bin/ceph-volume)
  
---- ceph-18.2.3/src/pybind/mgr/dashboard/frontend/CMakeLists.txt.orig	2024-04-24 21:57:21.000000000 +0200
-+++ ceph-18.2.3/src/pybind/mgr/dashboard/frontend/CMakeLists.txt	2024-05-28 22:14:17.752405303 +0200
+--- ceph-21.2.1.orig/src/pybind/mgr/dashboard/frontend/CMakeLists.txt
++++ ceph-21.2.1/src/pybind/mgr/dashboard/frontend/CMakeLists.txt
 @@ -5,17 +5,10 @@ function(add_npm_command)
    set(multi_kw COMMAND DEPENDS)
    cmake_parse_arguments(NC "${options}" "${single_kw}" "${multi_kw}" ${ARGN})
@@ -87,17 +85,3 @@ index 9166553dc73..9a6c87595b9 100644
    endforeach()
    set(npm_config_python ${MGR_PYTHON_EXECUTABLE})
    add_custom_target(${NC_TARGET}
-@@ -61,11 +53,8 @@ else(WITH_SYSTEM_NPM)
-     set(node_mirror_opt "--mirror=$ENV{NODE_MIRROR}")
-   endif()
-   add_custom_command(
--    OUTPUT "${mgr-dashboard-nodeenv-dir}/bin/npm"
--    COMMAND ${CMAKE_SOURCE_DIR}/src/tools/setup-virtualenv.sh --python=${MGR_PYTHON_EXECUTABLE} ${mgr-dashboard-nodeenv-dir}
--    COMMAND ${mgr-dashboard-nodeenv-dir}/bin/pip install nodeenv
--    COMMAND ${mgr-dashboard-nodeenv-dir}/bin/nodeenv --verbose ${node_mirror_opt} -p --node=18.17.0
--    COMMAND mkdir ${mgr-dashboard-nodeenv-dir}/.npm
-+    OUTPUT "/bin/npm"
-+    COMMAND /bin/nodeenv --verbose ${node_mirror_opt} -p --node=18.17.0
-     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-     COMMENT "dashboard nodeenv is being installed")
-   if(DEFINED ENV{NPM_REGISTRY})

@@ -1,6 +1,6 @@
---- ceph-19.2.0/src/cls/queue/cls_queue_src.cc~	2024-09-18 18:27:51.000000000 +0200
-+++ ceph-19.2.0/src/cls/queue/cls_queue_src.cc	2024-12-22 12:12:49.383330632 +0100
-@@ -17,6 +17,12 @@
+--- ceph-21.2.1.orig/src/cls/queue/cls_queue_src.cc
++++ ceph-21.2.1/src/cls/queue/cls_queue_src.cc
+@@ -17,6 +17,12 @@ using ceph::encode;
  const uint64_t page_size = 4096;
  const uint64_t large_chunk_size = 1ul << 22;
  
@@ -13,7 +13,7 @@
  int queue_write_head(cls_method_context_t hctx, cls_queue_head& head)
  {
    bufferlist bl;
-@@ -129,10 +135,10 @@
+@@ -129,10 +135,10 @@ int queue_init(cls_method_context_t hctx, const cls_queue_init_op& op)
    head.tail.gen = head.front.gen = 0;
    head.tail.offset = head.front.offset = head.max_head_size;
    
@@ -27,7 +27,7 @@
  
    return queue_write_head(hctx, head);
  }
-@@ -148,7 +154,7 @@
+@@ -148,7 +154,7 @@ int queue_get_capacity(cls_method_context_t hctx, cls_queue_get_capacity_ret& op
  
    op_ret.queue_capacity = head.queue_size - head.max_head_size;
  
@@ -36,7 +36,7 @@
  
    return 0;
  }
-@@ -194,7 +200,7 @@
+@@ -194,7 +200,7 @@ int queue_enqueue(cls_method_context_t hctx, cls_queue_enqueue_op& op, cls_queue
      encode(data_size, bl);
      bl.claim_append(bl_data);
    
@@ -45,7 +45,7 @@
  
      if (head.tail.offset >= head.front.offset) {
        // check if data can fit in the remaining space in queue
-@@ -308,12 +314,12 @@
+@@ -308,12 +314,12 @@ int queue_list_entries(cls_method_context_t hctx, const cls_queue_list_op& op, c
    string last_marker;
    do
    {
@@ -60,16 +60,16 @@
      if (size_to_read == 0) {
        next_marker = head.tail;
        op_ret.is_truncated = false;
-@@ -328,7 +334,7 @@
+@@ -328,7 +334,7 @@ int queue_list_entries(cls_method_context_t hctx, const cls_queue_list_op& op, c
  
      //If there is leftover data from previous iteration, append new data to leftover data
-     uint64_t entry_start_offset = start_offset - bl.length();
+     uint64_t entry_start_offset = start_offset - bl.length(); //NOLINT(bugprone-use-after-move)
 -    CLS_LOG(20, "INFO: queue_list_entries(): Entry start offset accounting for leftover data is %lu", entry_start_offset);
 +    CLS_LOG(20, "INFO: queue_list_entries(): Entry start offset accounting for leftover data is " LONG_FORMAT, entry_start_offset);
      bl.claim_append(bl_chunk);
      bl_chunk = std::move(bl);
- 
-@@ -339,7 +345,7 @@
+     bl.clear(); //NOLINT(bugprone-use-after-move)
+@@ -339,7 +345,7 @@ int queue_list_entries(cls_method_context_t hctx, const cls_queue_list_op& op, c
      auto it = bl_chunk.cbegin();
      uint64_t size_to_process = bl_chunk.length();
      do {
@@ -78,7 +78,7 @@
        cls_queue_entry entry;
        ceph_assert(it.get_off() == index);
        //Use the last marker saved in previous iteration as the marker for this entry
-@@ -383,7 +389,7 @@
+@@ -383,7 +389,7 @@ int queue_list_entries(cls_method_context_t hctx, const cls_queue_list_op& op, c
            CLS_LOG(10, "INFO: queue_list_entries: not enough data to read entry start and data size, breaking out!");
            break;
          }
@@ -87,7 +87,7 @@
          index += sizeof(uint64_t);
          size_to_process -= sizeof(uint64_t);
        }
-@@ -418,7 +424,7 @@
+@@ -418,7 +424,7 @@ int queue_list_entries(cls_method_context_t hctx, const cls_queue_list_op& op, c
        }
      } while(index < bl_chunk.length());
  
@@ -96,7 +96,7 @@
              num_ops, op.max, last_marker.c_str(), op.end_marker.c_str());
  
      if (num_ops == op.max || (!op.end_marker.empty() && op.end_marker == last_marker)) {
-@@ -428,7 +434,7 @@
+@@ -428,7 +434,7 @@ int queue_list_entries(cls_method_context_t hctx, const cls_queue_list_op& op, c
          next_marker = cls_queue_marker{(entry_start_offset + index), gen};
        }
        CLS_LOG(10, "INFO: queue_list_entries(): either num_ops is same as op.max or last_marker is same as op.end_marker, "
@@ -105,7 +105,7 @@
        break;
      }
  
-@@ -504,14 +510,14 @@
+@@ -504,14 +510,14 @@ int queue_remove_entries(cls_method_context_t hctx, const cls_queue_remove_op& o
        auto ret = cls_cxx_write_zero(hctx, head.max_head_size, len);
        if (ret < 0) {
          CLS_LOG(5, "INFO: queue_remove_entries: Failed to zero out entries");

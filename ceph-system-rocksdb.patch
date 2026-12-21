@@ -1,8 +1,8 @@
---- ceph-17.2.3/src/crimson/os/alienstore/CMakeLists.txt.orig	2022-07-28 23:52:12.000000000 +0200
-+++ ceph-17.2.3/src/crimson/os/alienstore/CMakeLists.txt	2022-09-14 18:00:21.236806582 +0200
+--- ceph-21.2.1.orig/src/crimson/os/alienstore/CMakeLists.txt
++++ ceph-21.2.1/src/crimson/os/alienstore/CMakeLists.txt
 @@ -1,4 +1,4 @@
 -include_directories(SYSTEM "${CMAKE_SOURCE_DIR}/src/rocksdb/include")
 +include_directories(SYSTEM PUBLIC $<TARGET_PROPERTY:RocksDB::RocksDB,INTERFACE_INCLUDE_DIRECTORIES>)
  
- add_library(alien::cflags INTERFACE IMPORTED)
- set_target_properties(alien::cflags PROPERTIES
+ set(crimson_alien_common_srcs
+   ${PROJECT_SOURCE_DIR}/src/auth/Crypto.cc

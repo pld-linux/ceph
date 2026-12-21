@@ -1,6 +1,6 @@
---- ceph-19.2.0/src/cephadm.orig/build.py	2024-12-22 14:34:36.723333480 +0100
-+++ ceph-19.2.0/src/cephadm/build.py	2024-12-22 15:09:43.746666771 +0100
-@@ -51,12 +51,12 @@
+--- ceph-21.2.1.orig/src/cephadm/build.py
++++ ceph-21.2.1/src/cephadm/build.py
+@@ -51,12 +51,12 @@ log = logging.getLogger(__name__)
  PY36_REQUIREMENTS = [
      {
          'package_spec': 'MarkupSafe >= 2.0.1, <2.2',
@@ -15,7 +15,7 @@
          'unique': True,
      },
      {
-@@ -69,8 +69,8 @@
+@@ -69,8 +69,8 @@ PY36_REQUIREMENTS = [
      },
  ]
  PY_REQUIREMENTS = [
@@ -26,7 +26,7 @@
      # We can not install PyYAML using sources. Unlike MarkupSafe it requires
      # Cython to build and Cython must be compiled and there's not clear way past
      # the requirement in pyyaml's pyproject.toml. Instead, rely on fetching
-@@ -161,7 +161,7 @@
+@@ -162,7 +162,7 @@ class Config:
      def __init__(self, cli_args):
          self.cli_args = cli_args
          self._maj_min = sys.version_info[0:2]

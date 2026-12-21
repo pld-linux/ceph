@@ -1,0 +1,12 @@
+# build libcephfs-test.jar only with tests, not whenever junit happens to be installed
+--- ceph-21.2.1.orig/src/java/CMakeLists.txt
++++ ceph-21.2.1/src/java/CMakeLists.txt
+@@ -41,7 +41,7 @@ install_jar(libcephfs share/java)
+ find_jar(JUNIT_JAR
+   NAMES junit4 junit
+   PATHS "/usr/share/java")
+-if(JUNIT_JAR)
++if(WITH_TESTS AND JUNIT_JAR)
+   set(CMAKE_JAVA_INCLUDE_PATH ${JUNIT_JAR} ${libcephfs_jar})
+   set(java_test_srcs
+     test/com/ceph/fs/CephAllTests.java

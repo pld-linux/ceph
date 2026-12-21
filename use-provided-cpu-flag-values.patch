@@ -1,8 +1,7 @@
 diff --git a/cmake/modules/SIMDExt.cmake b/cmake/modules/SIMDExt.cmake
-index 5330835aa1..a4dd881e34 100644
---- a/cmake/modules/SIMDExt.cmake
-+++ b/cmake/modules/SIMDExt.cmake
-@@ -76,32 +76,25 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm|ARM")
+--- ceph-21.2.1.orig/cmake/modules/SIMDExt.cmake
++++ ceph-21.2.1/cmake/modules/SIMDExt.cmake
+@@ -59,32 +59,25 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm|ARM")
  elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "i386|i686|amd64|x86_64|AMD64")
    set(HAVE_INTEL 1)
    if(CMAKE_SYSTEM_PROCESSOR MATCHES "i686|amd64|x86_64|AMD64")

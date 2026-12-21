@@ -1,6 +1,6 @@
---- ceph-18.2.3/src/mgr/PyModule.cc.orig	2024-06-06 16:31:10.340731851 -0400
-+++ ceph-18.2.3/src/mgr/PyModule.cc	2024-06-07 12:58:49.913571410 -0400
-@@ -342,6 +342,16 @@
+--- ceph-21.2.1.orig/src/mgr/PyModule.cc
++++ ceph-21.2.1/src/mgr/PyModule.cc
+@@ -336,6 +336,16 @@ PyObject* PyModule::init_ceph_module()
    return ceph_module;
  }
  
