@@ -52,7 +52,7 @@ Summary:	User space components of the Ceph file system
 Summary(pl.UTF-8):	Działające w przestrzeni użytkownika elementy systemu plików Ceph
 Name:		ceph
 Version:	21.2.1
-Release:	1
+Release:	2
 License:	LGPL v2.1 (libraries), GPL v2 (some programs)
 Group:		Base
 Source0:	https://download.ceph.com/tarballs/%{name}-%{version}.tar.gz
@@ -85,6 +85,7 @@ BuildRequires:	blake3-devel
 BuildRequires:	boost-devel >= 1.87
 BuildRequires:	boost-python3-devel >= 1.87
 %{?with_seastar:BuildRequires:	c-ares-devel >= 1.13.0}
+%{?with_tests:BuildRequires:	catch2-devel >= 3.8.1}
 BuildRequires:	cmake >= 3.22.2
 %{?with_seastar:BuildRequires:	cryptopp-devel >= 5.6.5}
 BuildRequires:	cryptsetup-devel >= 2.0.5
@@ -443,6 +444,8 @@ cd build
 	%{cmake_on_off spdk WITH_SPDK} \
 	%{cmake_on_off angular WITH_SYSTEM_NPM} \
 	%{cmake_on_off system_rocksdb WITH_SYSTEM_ROCKSDB} \
+	%{cmake_on_off tests WITH_CATCH2} \
+	-DWITH_SYSTEM_CATCH2=ON \
 	%{cmake_on_off tests WITH_TESTS}
 
 # some object files have missing dependencies on these, pregenerate to avoid global -j1
