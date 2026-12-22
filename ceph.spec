@@ -32,8 +32,13 @@
 %bcond_without	tcmalloc	# tcmalloc allocator
 %bcond_with	tests		# build tests
 
-%ifarch x32
+# ix86: tcmalloc takes stack traces with libunwind, which crashes on boost coroutine stacks (radosgw)
+%ifarch %{ix86} x32
 %undefine	with_tcmalloc
+%endif
+# cc1plus runs out of 32-bit address space with debuginfo enabled
+%ifarch %{ix86} x32
+%define		_enable_debug_packages	0
 %endif
 %ifnarch %{x8664}
 %undefine	with_qat
@@ -52,7 +57,7 @@ Summary:	User space components of the Ceph file system
 Summary(pl.UTF-8):	Działające w przestrzeni użytkownika elementy systemu plików Ceph
 Name:		ceph
 Version:	21.2.1
-Release:	2
+Release:	3
 License:	LGPL v2.1 (libraries), GPL v2 (some programs)
 Group:		Base
 Source0:	https://download.ceph.com/tarballs/%{name}-%{version}.tar.gz
